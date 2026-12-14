@@ -1,10 +1,14 @@
 // Builds index.html for GitHub Pages from the Leadership View mockup.
 // The mockup holds real figures, so only ciphertext is published: AES-256-GCM with a key
 // derived from the password by PBKDF2-SHA256. The page decrypts in the browser.
-// Run: node build.mjs   (password: SITE_PASSWORD in .env, which is made with a random one if missing)
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+// Run: node build.mjs      version 55 -> index.html     (password: SITE_PASSWORD in .env, made with a random one if missing)
+//      node build.mjs v2   new look   -> v2/index.html  (password: V2_PASSWORD in .env)
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 
-const SRC = new URL("../reference/mockup/leadership-view-mockup.html", import.meta.url);
+const V2 = process.argv[2] === "v2";
+const SRC = new URL(`../reference/mockup/${V2 ? "leadership-view-v2" : "leadership-view-mockup"}.html`, import.meta.url);
+const OUT = new URL(V2 ? "v2/index.html" : "index.html", import.meta.url);
+const PW_KEY = V2 ? "V2_PASSWORD" : "SITE_PASSWORD";
 const ENV = new URL(".env", import.meta.url);
 const ITER = 600000;
 
@@ -13,8 +17,8 @@ if (!existsSync(ENV)) {
   const pw = Array.from(crypto.getRandomValues(new Uint8Array(20)), b => abc[b % abc.length]).join("").match(/.{4}/g).join("-");
   writeFileSync(ENV, `SITE_PASSWORD=${pw}\n`, { mode: 0o600 });
 }
-const pw = readFileSync(ENV, "utf8").match(/^SITE_PASSWORD=(.+)$/m)?.[1].trim();
-if (!pw) throw new Error("SITE_PASSWORD missing from .env");
+const pw = readFileSync(ENV, "utf8").match(new RegExp(`^${PW_KEY}=(.+)$`, "m"))?.[1].trim();
+if (!pw) throw new Error(`${PW_KEY} missing from .env`);
 
 const html = readFileSync(SRC, "utf8");
 const enc = new TextEncoder();
@@ -36,7 +40,7 @@ input{font:inherit;font-size:16px;padding:10px 12px;border:1px solid #7c8596;bor
 button{font:inherit;font-weight:600;padding:10px;border:0;border-radius:8px;background:#283F79;color:#fff;cursor:pointer}
 button:disabled{opacity:.6}#e{color:#b3261e;min-height:1.4em}
 </style></head><body>
-<form id="f"><h1>Fueling Brains BI</h1><p>Leadership View mockup</p>
+<form id="f"><h1>Fueling Brains BI</h1><p>Leadership View mockup${V2 ? ", new look" : ""}</p>
 <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required autofocus>
 <button id="b">Open</button><p id="e" role="alert"></p></form>
 <script>
@@ -53,5 +57,6 @@ catch(x){e.textContent="Wrong password.";b.disabled=false;}};
 </script></body></html>
 `;
 for (const s of ["REAL DATA START", "Beltline", "Saskatoon"]) if (page.includes(s)) throw new Error("plain text leaked: " + s);
-writeFileSync(new URL("index.html", import.meta.url), page);
-console.log(`index.html written (${page.length} bytes), from ${html.length} bytes of mockup`);
+mkdirSync(new URL(".", OUT), { recursive: true });
+writeFileSync(OUT, page);
+console.log(`${V2 ? "v2/" : ""}index.html written (${page.length} bytes), from ${html.length} bytes of mockup`);
