@@ -57,17 +57,18 @@ button:disabled{opacity:.6}#e{color:#b3261e;min-height:1.4em}
 (()=>{ // no globals: top-level names would outlive document.open() and clash with the mockup's own
 const D={salt:"${b64(salt)}",iv:"${b64(iv)}",it:${ITER},ct:"${b64(ct)}"};
 const u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-// the password is kept for this tab only (sessionStorage), so the module switch opens the other page without asking again
+// The password is never kept. Clicking the other module in the account menu hands it to the next page through sessionStorage,
+// and that page deletes it before decrypting: it is stored only while the page changes, so the switch does not ask again.
 const K="fbbi:${PW_KEY}",b=document.getElementById("b"),e=document.getElementById("e");
 const open=async pw=>{const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
 const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:u(D.salt),iterations:D.it,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);
 const html=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:u(D.iv)},key,u(D.ct)));
-try{sessionStorage.setItem(K,pw)}catch(_){}
-document.open();document.write(html);document.close();};
+document.open();document.write(html);document.close();
+document.addEventListener("click",ev=>{const a=ev.target.closest("#modMenu a,#modMenuD a");if(a&&!a.hasAttribute("aria-current"))try{sessionStorage.setItem(K,pw)}catch(_){}},true);};
 document.getElementById("f").onsubmit=async ev=>{ev.preventDefault();b.disabled=true;e.textContent="";
 try{await open(document.getElementById("p").value)}catch(x){e.textContent="Wrong password.";b.disabled=false;}};
-let kept=null;try{kept=sessionStorage.getItem(K)}catch(_){}
-if(kept){b.disabled=true;open(kept).catch(()=>{try{sessionStorage.removeItem(K)}catch(_){}b.disabled=false})}
+let kept=null;try{kept=sessionStorage.getItem(K);sessionStorage.removeItem(K)}catch(_){}
+if(kept){b.disabled=true;open(kept).catch(()=>{b.disabled=false})}
 })();
 </script></body></html>
 `;
